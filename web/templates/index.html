@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>暖爪咖啡 · 文案工具</title>
+<style>
+  :root{
+    --ink:#2E211B;
+    --ink-soft:#6B5A4E;
+    --cream:#F7F3EC;
+    --paper:#FFFDF9;
+    --line:#E5DCCF;
+    --caramel:#C08A5A;
+    --caramel-deep:#9A6A3F;
+    --blue:#7A95AE;
+    --ok:#5C8A63;
+    --bad:#B5544A;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei",-apple-system,sans-serif;
+    background:var(--cream);
+    color:var(--ink);
+    line-height:1.65;
+    font-size:15px;
+    padding-bottom:60px;
+  }
+
+  /* ===== 顶栏 ===== */
+  header{
+    position:sticky;top:0;z-index:10;
+    background:rgba(247,243,236,.94);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  .bar{
+    max-width:1080px;margin:0 auto;padding:14px 24px;
+    display:flex;align-items:center;gap:12px;
+  }
+  .paw{font-size:22px;line-height:1;}
+  .brand{font-size:17px;font-weight:700;letter-spacing:.5px;}
+  .brand-sub{font-size:12px;color:var(--ink-soft);letter-spacing:2px;font-weight:400;}
+  .stat{margin-left:auto;font-size:12px;color:var(--ink-soft);}
+  .stat b{color:var(--caramel-deep);font-size:14px;}
+
+  /* ===== 主体 ===== */
+  main{max-width:1080px;margin:0 auto;padding:28px 24px 0;}
+
+  .hero{margin-bottom:24px;}
+  .hero h1{font-size:24px;font-weight:700;letter-spacing:.5px;margin-bottom:6px;}
+  .hero p{font-size:13.5px;color:var(--ink-soft);}
+
+  .grid{
+    display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;
+  }
+  @media (max-width:860px){ .grid{grid-template-columns:1fr;} }
+
+  .card{
+    background:var(--paper);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:22px;
+  }
+  .card-title{
+    font-size:13px;font-weight:600;color:var(--ink-soft);
+    letter-spacing:1.5px;margin-bottom:18px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .card-title::after{
+    content:"";flex:1;height:1px;background:var(--line);
+  }
+
+  /* ===== 表单 ===== */
+  .field{margin-bottom:16px;}
+  .field label{
+    display:block;font-size:12.5px;color:var(--ink-soft);
+    margin-bottom:6px;font-weight:500;
+  }
+  .field input[type=text], .field select{
+    width:100%;padding:10px 12px;
+    border:1px solid var(--line);border-radius:8px;
+    background:var(--cream);color:var(--ink);
+    font-size:14px;font-family:inherit;
+    outline:none;transition:.18s;
+  }
+  .field input[type=text]:focus, .field select:focus{
+    border-color:var(--caramel);background:#fff;
+    box-shadow:0 0 0 3px rgba(192,138,90,.12);
+  }
+  .hint{font-size:11.5px;color:#9C8B7C;margin-top:5px;}
+
+  .styles{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px;}
+  .chip{
+    padding:5px 13px;border:1px solid var(--line);border-radius:20px;
+    background:var(--cream);font-size:12.5px;cursor:pointer;
+    color:var(--ink-soft);transition:.16s;user-select:none;
+  }
+  .chip:hover{border-color:var(--caramel);color:var(--caramel-deep);}
+  .chip.on{background:var(--ink);border-color:var(--ink);color:#fff;}
+
+  .btn{
+    width:100%;padding:12px;border:none;border-radius:9px;
+    background:var(--ink);color:#fff;font-size:14px;font-weight:600;
+    font-family:inherit;cursor:pointer;letter-spacing:1px;transition:.18s;
+  }
+  .btn:hover{background:var(--caramel-deep);}
+  .btn:disabled{background:#BFB3A6;cursor:not-allowed;}
+  .btn-flex{display:flex;align-items:center;justify-content:center;gap:9px;}
+
+  .spin{
+    width:13px;height:13px;border:2px solid rgba(255,255,255,.35);
+    border-top-color:#fff;border-radius:50%;
+    animation:spin .8s linear infinite;display:none;
+  }
+  .btn.loading .spin{display:block;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  /* ===== 结果 ===== */
+  .result-head{
+    display:flex;align-items:baseline;gap:10px;margin-bottom:14px;
+    padding-bottom:12px;border-bottom:1px dashed var(--line);
+  }
+  .result-head h3{font-size:15px;font-weight:600;}
+  .badge{
+    font-size:11px;padding:2px 9px;border-radius:11px;
+    background:#EDE6DA;color:var(--ink-soft);
+  }
+  .badge.ok{background:#E7F0E8;color:var(--ok);}
+  .badge.bad{background:#F7E8E6;color:var(--bad);}
+
+  .empty{
+    color:#A99A8B;font-size:13px;text-align:center;
+    padding:56px 20px;
+  }
+  .empty-icon{font-size:30px;display:block;margin-bottom:10px;opacity:.5;}
+
+  .item{margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid var(--line);}
+  .item:last-child{border-bottom:none;padding-bottom:0;margin-bottom:0;}
+  .item .name{font-size:14px;font-weight:600;margin-bottom:8px;}
+  .item pre{
+    white-space:pre-wrap;word-break:break-word;
+    font-family:"SF Mono",Consolas,monospace;
+    font-size:12.5px;line-height:1.75;
+    background:var(--cream);border:1px solid var(--line);
+    border-radius:8px;padding:12px;max-height:340px;overflow-y:auto;
+    color:#3D2E24;
+  }
+  .copy{
+    font-size:11.5px;color:var(--caramel-deep);background:none;
+    border:none;cursor:pointer;padding:4px 0;font-family:inherit;
+    margin-top:6px;
+  }
+  .copy:hover{text-decoration:underline;}
+
+  /* ===== 历史 ===== */
+  .history{margin-top:26px;}
+  .filter{display:flex;gap:9px;margin-bottom:16px;flex-wrap:wrap;}
+  .filter input, .filter select{
+    padding:8px 11px;border:1px solid var(--line);border-radius:7px;
+    background:var(--paper);font-size:13px;font-family:inherit;
+    color:var(--ink);outline:none;
+  }
+  .filter input{flex:1;min-width:150px;}
+  .filter input:focus,.filter select:focus{border-color:var(--caramel);}
+  .filter button{
+    padding:8px 20px;border:1px solid var(--ink);border-radius:7px;
+    background:var(--ink);color:#fff;font-size:13px;font-family:inherit;
+    cursor:pointer;transition:.16s;
+  }
+  .filter button:hover{background:var(--caramel-deep);border-color:var(--caramel-deep);}
+
+  .table-wrap{width:100%;overflow-x:auto;}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  thead th{
+    text-align:left;padding:9px 10px;color:var(--ink-soft);
+    font-weight:500;font-size:11.5px;letter-spacing:.6px;
+    border-bottom:1px solid var(--line);white-space:nowrap;
+  }
+  tbody td{
+    padding:10px;border-bottom:1px solid #F0E9DE;
+    vertical-align:top;color:#4A3B31;white-space:nowrap;
+  }
+  tbody tr:hover{background:var(--cream);}
+  tbody td:nth-child(1){color:#8A7A6C;}
+  tbody td.preview{color:#8A7A6C;max-width:420px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .tag{
+    display:inline-block;font-size:11px;padding:1px 8px;
+    border-radius:10px;background:#EFE7DB;color:var(--ink-soft);
+  }
+
+  .foot{
+    max-width:1080px;margin:34px auto 0;padding:0 24px;
+    font-size:11.5px;color:#A99A8B;text-align:center;
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== 顶栏 ===== -->
+<header>
+  <div class="bar">
+    <span class="paw">🐾</span>
+    <span>
+      <span class="brand">暖爪咖啡</span>
+      <span class="brand-sub">WARM PAW</span>
+    </span>
+    <span class="stat">账本共 <b id="total">—</b> 条</span>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <h1>文案工具 · 网页版</h1>
+    <p>填产品、选风格，点一下生成。结果直接在这里看，也自动存进账本。</p>
+  </div>
+
+  <div class="grid">
+    <!-- ===== 左：输入 ===== -->
+    <section class="card">
+      <div class="card-title">输入</div>
+
+      <div class="field">
+        <label for="products">产品名</label>
+        <input type="text" id="products" placeholder="雪绒拿铁，姜饼摩卡，桂花冷萃" value="雪绒拿铁">
+        <div class="hint">多个产品用逗号隔开，一次最多 8 个</div>
+      </div>
+
+      <div class="field">
+        <label for="season">季节</label>
+        <select id="season">
+          <option>冬日</option>
+          <option>秋日</option>
+          <option>春日</option>
+          <option>夏日</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="color">主色调</label>
+        <input type="text" id="color" placeholder="焦糖棕与米白" value="焦糖棕与米白">
+      </div>
+
+      <div class="field">
+        <label>视觉风格</label>
+        <div class="styles" id="styles"></div>
+      </div>
+
+      <button class="btn btn-flex" id="go" onclick="generate()">
+        <span class="spin"></span>
+        <span id="goText">生成文案</span>
+      </button>
+    </section>
+
+    <!-- ===== 右：结果 ===== -->
+    <section class="card">
+      <div class="card-title">结果</div>
+      <div id="output">
+        <div class="empty">
+          <span class="empty-icon">☕</span>
+          还没有内容<br>左边填好点「生成文案」
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== 历史 ===== -->
+  <section class="card history">
+    <div class="card-title">历史记录</div>
+    <div class="filter">
+      <input type="text" id="kw" placeholder="产品名关键词，留空查全部">
+      <select id="fstyle">
+        <option value="">全部风格</option>
+      </select>
+      <button onclick="loadHistory()">查询</button>
+    </div>
+    <div id="historyBox">
+      <div class="empty">点「查询」看以前写过什么</div>
+    </div>
+  </section>
+</main>
+
+<div class="foot">暖爪咖啡 WARM PAW · 本地运行，数据都在自己电脑上</div>
+
+<script>
+let currentStyle = "极简风";
+
+/* ===== 初始化：拿风格列表 ===== */
+async function boot(){
+  try{
+    const r = await fetch("/api/styles");
+    const d = await r.json();
+    currentStyle = d.default;
+
+    const box = document.getElementById("styles");
+    box.innerHTML = "";
+    d.styles.forEach(function(s){
+      const el = document.createElement("span");
+      el.className = "chip" + (s === currentStyle ? " on" : "");
+      el.textContent = s;
+      el.onclick = function(){
+        currentStyle = s;
+        document.querySelectorAll(".chip").forEach(function(c){ c.classList.remove("on"); });
+        el.classList.add("on");
+      };
+      box.appendChild(el);
+    });
+
+    const sel = document.getElementById("fstyle");
+    d.styles.forEach(function(s){
+      const o = document.createElement("option");
+      o.value = s; o.textContent = s;
+      sel.appendChild(o);
+    });
+
+    document.getElementById("total").textContent = d.total;
+  }catch(e){
+    console.error("初始化失败", e);
+  }
+}
+
+/* ===== 生成 ===== */
+async function generate(){
+  const btn = document.getElementById("go");
+  const txt = document.getElementById("goText");
+  const out = document.getElementById("output");
+
+  const products = document.getElementById("products").value.trim();
+  if(!products){
+    out.innerHTML = '<div class="empty">产品名不能为空</div>';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.classList.add("loading");
+  txt.textContent = "生成中，请稍等…";
+  out.innerHTML = '<div class="empty"><span class="empty-icon">⏳</span>模型正在写，一条大约十几秒</div>';
+
+  try{
+    const r = await fetch("/api/generate", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        products: products,
+        season: document.getElementById("season").value,
+        color: document.getElementById("color").value.trim() || "焦糖棕与米白",
+        style: currentStyle
+      })
+    });
+    const d = await r.json();
+
+    if(!d.ok){
+      out.innerHTML = '<div class="empty">' + esc(d.error || "出错了") + '</div>';
+      return;
+    }
+
+    let html = '<div class="result-head"><h3>本次结果</h3>'
+      + '<span class="badge ok">成功 ' + d.success + '</span>';
+    if(d.failed > 0){
+      html += '<span class="badge bad">失败 ' + d.failed + '</span>';
+    }
+    html += '<span class="badge">' + esc(d.season) + ' · ' + esc(d.style) + '</span></div>';
+
+    d.results.forEach(function(item, i){
+      html += '<div class="item">';
+      html += '<div class="name">' + esc(item.product);
+      if(!item.ok){ html += ' <span class="badge bad">失败</span>'; }
+      html += '</div>';
+      if(item.ok){
+        html += '<pre id="c' + i + '">' + esc(item.content) + '</pre>';
+        html += '<button class="copy" onclick="copyText(\'c' + i + '\', this)">复制全文</button>';
+      }else{
+        html += '<pre>' + esc(item.error) + '</pre>';
+      }
+      html += '</div>';
+    });
+
+    out.innerHTML = html;
+    document.getElementById("total").textContent = d.total;
+  }catch(e){
+    out.innerHTML = '<div class="empty">请求失败：' + esc(String(e)) + '</div>';
+  }finally{
+    btn.disabled = false;
+    btn.classList.remove("loading");
+    txt.textContent = "生成文案";
+  }
+}
+
+/* ===== 查历史 ===== */
+async function loadHistory(){
+  const box = document.getElementById("historyBox");
+  box.innerHTML = '<div class="empty">查询中…</div>';
+
+  const kw = document.getElementById("kw").value.trim();
+  const st = document.getElementById("fstyle").value;
+
+  try{
+    const r = await fetch("/api/history?keyword=" + encodeURIComponent(kw)
+                          + "&style=" + encodeURIComponent(st));
+    const d = await r.json();
+
+    if(!d.rows.length){
+      box.innerHTML = '<div class="empty">没有符合条件的记录</div>';
+      return;
+    }
+
+    let html = '<div class="table-wrap"><table><thead><tr><th>时间</th><th>产品</th><th>季节</th>'
+      + '<th>风格</th><th>文案开头</th></tr></thead><tbody>';
+    d.rows.forEach(function(row){
+      html += '<tr>'
+        + '<td>' + esc(row.time) + '</td>'
+        + '<td>' + esc(row.product) + '</td>'
+        + '<td>' + esc(row.season) + '</td>'
+        + '<td><span class="tag">' + esc(row.style) + '</span></td>'
+        + '<td class="preview">' + esc(row.preview).replace(/\n/g, " ") + '</td>'
+        + '</tr>';
+    });
+    html += '</tbody></table></div>';
+    box.innerHTML = html;
+  }catch(e){
+    box.innerHTML = '<div class="empty">查询失败：' + esc(String(e)) + '</div>';
+  }
+}
+
+/* ===== 小工具 ===== */
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function copyText(id, btn){
+  const el = document.getElementById(id);
+  navigator.clipboard.writeText(el.textContent).then(function(){
+    const old = btn.textContent;
+    btn.textContent = "已复制";
+    setTimeout(function(){ btn.textContent = old; }, 1400);
+  });
+}
+
+boot();
+</script>
+</body>
+</html>
