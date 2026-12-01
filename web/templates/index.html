@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
 <title>暖爪咖啡 · 文案工具</title>
 <style>
   :root{
@@ -321,6 +322,8 @@ async function boot(){
 }
 
 /* ===== 生成 ===== */
+let tickTimer = null;
+
 async function generate(){
   const btn = document.getElementById("go");
   const txt = document.getElementById("goText");
@@ -334,8 +337,19 @@ async function generate(){
 
   btn.disabled = true;
   btn.classList.add("loading");
-  txt.textContent = "生成中，请稍等…";
-  out.innerHTML = '<div class="empty"><span class="empty-icon">⏳</span>模型正在写，一条大约十几秒</div>';
+  out.innerHTML = '<div class="empty"><span class="empty-icon">⏳</span>'
+    + '模型正在写，已等 <b id="secs">0</b> 秒<br>'
+    + '<span style="font-size:11.5px;color:#BFB3A6">通常 20–60 秒，慢的时候要一两分钟</span></div>';
+
+  // 每秒报一次已等多久。不报的话，等 40 秒不动的界面看起来就像死机。
+  let elapsed = 0;
+  txt.textContent = "生成中…";
+  tickTimer = setInterval(function(){
+    elapsed += 1;
+    txt.textContent = "生成中… " + elapsed + " 秒";
+    const s = document.getElementById("secs");
+    if(s){ s.textContent = elapsed; }
+  }, 1000);
 
   try{
     const r = await fetch("/api/generate", {
@@ -381,6 +395,8 @@ async function generate(){
   }catch(e){
     out.innerHTML = '<div class="empty">请求失败：' + esc(String(e)) + '</div>';
   }finally{
+    clearInterval(tickTimer);
+    tickTimer = null;
     btn.disabled = false;
     btn.classList.remove("loading");
     txt.textContent = "生成文案";
