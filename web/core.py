@@ -222,25 +222,11 @@ def query_history(keyword="", style_filter=""):
 def count_history():
     """账本里一共多少条。页面上要显示这个数。
 
-    TODO 你来写：
-
-        现在这里返回 0，所以页面上永远显示「账本共 0 条」，
-        哪怕你之前生成过十几条。
-
-        要做的就一件事：把历史记录.csv 里的行数数出来。
-
-        思路（照抄 query_history 开头那几行就行）：
-            1. 文件不存在 → 返回 0
-            2. 打开文件读出来
-            3. 返回读到的条数
-
-        提示：用 len() 拿列表的长度。
-
-        写完之后应该是这样（只是示意，自己动手写一遍）：
-            if not HISTORY_FILE.exists():
-                return 0
-            with HISTORY_FILE.open("r", encoding="utf-8-sig") as f:
-                rows = list(csv.DictReader(f))
-            return len(rows)
+    注意不能数文件有多少行：一条文案里有换行，在文件里会占十几行，
+    所以整个文件 158 行，其实只有 7 条记录。必须用 csv 读成记录再数。
     """
-    return 0
+    if not HISTORY_FILE.exists():
+        return 0
+    with HISTORY_FILE.open("r", encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
+    return len(rows)
