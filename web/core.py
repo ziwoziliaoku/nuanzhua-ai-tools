@@ -14,7 +14,6 @@ core.py   暖爪咖啡 · 文案工具的核心逻辑（供网页版调用）
 这个文件不认识"网页"，也不认识"命令行"，谁都能用。
 """
 
-import csv
 import os
 import re
 import time
@@ -23,6 +22,9 @@ from pathlib import Path
 
 from openai import OpenAI
 
+# db.py 就躺在同一个目录里，直接 import 就能用
+import db
+
 
 # ========== 路径 ==========
 
@@ -30,8 +32,12 @@ from openai import OpenAI
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 OUTPUT_DIR = BASE_DIR / "批量生成结果"
-HISTORY_FILE = BASE_DIR / "历史记录.csv"
-HISTORY_FIELDS = ["时间", "产品", "季节", "风格", "文案"]
+
+# 旧的 CSV 账本（历史记录.csv）从现在起冻结：
+# 不再写、不再读，只留作迁移前的备份。
+# 所有账本数据都存进 暖爪咖啡.db，由 db.py 负责。
+# 路径定义在 db.py 里的 DB_FILE，这里不再重复写一遍——
+# 同一个东西只在两个地方各写一份路径，迟早会改漏一个。
 
 API_BASE_URL = "https://ark.cn-beijing.volces.com/api/v3"
 
@@ -173,22 +179,14 @@ def save_result(product, content):
 
 
 def append_history(product, season, style, content):
-    """往账本追加一条。"""
-    is_new = not HISTORY_FILE.exists()
-
-    with HISTORY_FILE.open("a", newline="", encoding="utf-8-sig") as f:
-        writer = csv.DictWriter(f, fieldnames=HISTORY_FIELDS)
-        if is_new:
-            writer.writeheader()
-        writer.writerow(
-            {
-                "时间": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                "产品": product,
-                "季节": season,
-                "风格": style,
-                "文案": content,
-            }
-        )
+    """往账本追加一条。现在写进数据库，不再写 CSV。"""
+    db.insert_record(
+        created_at=datetime.now().strftime("%Y-%m-%d %H:%M"),
+        product=product,
+        season=season,
+        style=style,
+        content=content,
+    )
 
 
 # ========== 查账本 ==========
@@ -196,37 +194,49 @@ def append_history(product, season, style, content):
 def query_history(keyword="", style_filter=""):
     """返回符合条件的记录列表（不是打印）。
 
-    这里也跟命令行版不一样：
-        命令行版直接 print 出来就完事了。
-        网页版要把数据交回去，由前端决定怎么显示。
-        所以函数返回值，而不是打印。
+    这里藏着一件重要的事：**接口保持不变**。
+
+    外面（app.py、前端页面）拿到的还是
+        [{"时间": ..., "产品": ..., "文案": ...}, ...]
+    跟以前从 CSV 读出来的一模一样，所以那些代码一行都不用改。
+
+    底下换成数据库了，但外面看不出来。这就是"换发动机不换方向盘"：
+    内部实现可以整体替换，只要对外的形状不变，上层就不受影响。
+
+    如果直接返回 sqlite3.Row，app.py 里的 row.get("时间") 就会崩——
+    Row 只支持 row["时间"]，没有 .get()。所以在这里翻译成普通字典。
     """
-    if not HISTORY_FILE.exists():
-        return []
+    rows = db.query_records(keyword, style_filter)
 
-    with HISTORY_FILE.open("r", encoding="utf-8-sig") as f:
-        rows = list(csv.DictReader(f))
-
-    matched = []
-    for row in rows:
-        if keyword and keyword not in row.get("产品", ""):
-            continue
-        if style_filter and row.get("风格", "") != style_filter:
-            continue
-        matched.append(row)
-
-    matched.sort(key=lambda r: r.get("时间", ""), reverse=True)
-    return matched
+    return [
+        {
+            "时间": row["created_at"],
+            "产品": row["product"],
+            "季节": row["season"],
+            "风格": row["style"],
+            "文案": row["content"],
+        }
+        for row in rows
+    ]
 
 
 def count_history():
     """账本里一共多少条。页面上要显示这个数。
 
-    注意不能数文件有多少行：一条文案里有换行，在文件里会占十几行，
-    所以整个文件 158 行，其实只有 7 条记录。必须用 csv 读成记录再数。
+    以前是数 CSV 的行，现在直接问数据库。
+
+    以前那个坑值得留着记：CSV 里一条文案带换行会占十几行，
+    文件 181 行其实只有 9 条记录，按行数会数错。
+    数据库里一行就是一条，这个问题从根上没了。
     """
-    if not HISTORY_FILE.exists():
-        return 0
-    with HISTORY_FILE.open("r", encoding="utf-8-sig") as f:
-        rows = list(csv.DictReader(f))
-    return len(rows)
+    return db.count_records()
+
+
+def init_db():
+    """建表。
+
+    app.py 启动时调一次，保证表一定存在。
+    如果数据库文件被误删，服务重启会自动建出一张空表，
+    而不是一访问就报「no such table」。
+    """
+    db.init_db()

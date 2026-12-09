@@ -40,6 +40,14 @@ app = FastAPI(title="暖爪咖啡 · 文案工具", version="1.0")
 
 PAGE_FILE = Path(__file__).resolve().parent / "templates" / "index.html"
 
+# 启动时先把表建好。
+#
+# 为什么不放在 core.py 的顶层 import 里？
+# 因为那样"import 一下"就带副作用（建文件、改磁盘），
+# 谁 import 谁中招，测试的时候很麻烦。
+# 启动时显式调一次，意图清楚：这是服务启动要做的事。
+core.init_db()
+
 
 # ========== 数据格式（收什么样的数据，先声明清楚） ==========
 
