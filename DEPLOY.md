@@ -138,6 +138,36 @@ Request id: 021797045696788afc51c7847b25ba05aee7737b2a1fca3bf0e40
 
 这个 401 恰恰是好消息：说明**配置真的被读到了、请求真的发到火山引擎了、错误真的被兜住了、服务还活着**。整条链路只差一个真 key。用一个假 key 就能把「除了认证之外的所有环节」验证完，比等到配好真 key 才发现别的地方也坏了强得多。
 
+**坑 5：从 Windows 提交的 `.sh`，到 Linux 上会丢可执行权限。**
+
+本地写完脚本、`git push` 上去，在服务器上 `git clone` 下来，按文档敲 `./serverctl.sh start`，得到：
+
+```
+-bash: ./serverctl.sh: Permission denied
+```
+
+两个原因叠在一起：
+
+- **Windows 文件系统没有"可执行"这个概念**，所以提交时 git 记的是 `100644`（普通文件），不是 `100755`（可执行）
+- 就算权限对，**Windows 的换行符是 CRLF**，Linux 上的 `#!/usr/bin/env bash` 后面跟着一个隐形的 `\r`，会报 `bad interpreter`——那个 `^M` 肉眼看不见
+
+修法两件事，都已经做在仓库里了：
+
+```
+.gitattributes              *.sh text eol=lf        ← 强制 LF 换行
+git update-index --chmod=+x start-server.sh         ← 记成可执行
+```
+
+验证方式是**真的重新 clone 一份**，而不是相信自己本地能跑：
+
+```bash
+git clone <repo> /tmp/verify && cd /tmp/verify
+ls -l serverctl.sh        # 要看到 -rwxr-xr-x
+./serverctl.sh status     # 不再 Permission denied
+```
+
+这一步的教训是通用的：**判断「能不能部署」，标准不是「我本地能跑」，而是「别人 clone 下来能跑」**。而验证这件事只有一个办法——找个干净地方，真的跑一遍。
+
 ---
 
 ## 验收清单
@@ -156,6 +186,9 @@ Request id: 021797045696788afc51c7847b25ba05aee7737b2a1fca3bf0e40
 | 假 key 调模型 | 真实发出请求，火山返回 401，服务未崩溃 |
 | 监听地址 | `0.0.0.0:8000` |
 | 后台运行 | `setsid --fork`，关终端不死 |
+| 重新 clone 后脚本可执行 | `-rwxr-xr-x`，`./serverctl.sh status` 正常 |
+| 重新 clone 后 `bash -n` 语法 | 两个脚本均通过 |
+| 仓库完整性（干净 clone） | 10 个关键文件齐全，`.env` / `.venv` / `*.db` 均未被跟踪 |
 
 ---
 
