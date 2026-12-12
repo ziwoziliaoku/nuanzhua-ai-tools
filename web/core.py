@@ -93,7 +93,10 @@ def get_client():
     if not model:
         raise RuntimeError("没有读到 ARK_MODEL。请先配置环境变量再启动。")
 
-    _client = OpenAI(api_key=api_key, base_url=API_BASE_URL)
+    # timeout 必须显式给。不给的话 SDK 默认十分钟，
+    # 网络卡住时的表现就是「页面一直转圈」，看不出是在等还是死了。
+    # 给 120 秒：模型正常 20–60 秒出结果，超过两分钟基本就是出问题了。
+    _client = OpenAI(api_key=api_key, base_url=API_BASE_URL, timeout=120.0)
     return _client
 
 
@@ -133,7 +136,15 @@ def build_prompt(product, season, color, style):
 # ========== 调模型 ==========
 
 def call_ai(prompt, max_retries=2):
-    """调模型，失败自动重试。"""
+    """调模型，失败自动重试。
+
+    为什么用流式（stream=True），而不是等它一次性返回：
+    请求要穿过网关，链路上有个约 60 秒的空闲超时——连接还连着、
+    但一分钟内一个字节都没动，就会被判定为卡死并掐断（报 503）。
+    非流式要等模型把整篇写完才一次性交出来，而模型"先想再写"动辄
+    一分钟以上（实测首字等了 48 秒），这段时间连接完全静默，正好撞上超时。
+    流式则是模型每写几个字就吐一小块，连接一直在动，不会触发空闲超时。
+    """
     client = get_client()
     system_content = (
         "你是专业的 AI 绘图提示词工程师和咖啡品牌文案专家，"
@@ -143,21 +154,31 @@ def call_ai(prompt, max_retries=2):
     last_error = None
     for attempt in range(1, max_retries + 2):
         try:
-            response = client.chat.completions.create(
+            stream = client.chat.completions.create(
                 model=get_model_name(),
                 messages=[
                     {"role": "system", "content": system_content},
                     {"role": "user", "content": prompt},
                 ],
+                stream=True,
             )
-            result = response.choices[0].message.content or ""
+            # 流式返回的是一堆小碎片，要自己拼回完整文本。
+            # delta.content 在首块和末块可能是 None（只有角色或结束标记），得跳过。
+            pieces = []
+            for chunk in stream:
+                if chunk.choices and chunk.choices[0].delta.content:
+                    pieces.append(chunk.choices[0].delta.content)
+            result = "".join(pieces)
             if result.strip():
                 return result
             last_error = RuntimeError("模型返回了空内容。")
         except Exception as error:
             last_error = error
 
-        print(f"  [服务端] 调用失败（第 {attempt} 次），2 秒后重试")
+        # 失败必须记下原因。只打「失败了」等于没记——
+        # 事后翻日志只知道挂了，不知道挂在哪。
+        print(f"  [服务端] 调用失败（第 {attempt} 次）：{type(last_error).__name__}: {last_error}")
+        print("  [服务端] 2 秒后重试")
         time.sleep(2)
 
     raise last_error
