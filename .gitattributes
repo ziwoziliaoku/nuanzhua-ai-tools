@@ -1,0 +1,15 @@
+# 换行符规则
+#
+# Windows 用 CRLF，Linux 用 LF。git 在 Windows 上默认会把文本文件
+# 转成 CRLF 存到工作区——对 .sh 是致命的：Linux 上执行会报
+#
+#   bash: ./start-server.sh: /usr/bin/env bash^M: bad interpreter
+#
+# 那个 ^M 就是 CRLF 里的 \r，肉眼看不见，报错看得人一头雾水。
+# 所以显式规定：脚本一律 LF，别在 Windows 上被悄悄改掉。
+
+*.sh text eol=lf
+*.bat text eol=crlf
+
+# .env 和模板也别动
+.env.example text eol=lf
