@@ -1,0 +1,15 @@
+# 网页版（web/）运行所需依赖
+#
+# 为什么要写死版本号：
+#   不写的话，今天装到 0.168，半年后别人装到 0.180，
+#   代码没改却跑不起来——这种"换个机器就坏"的问题最难查。
+#   下面三个版本是在 Linux（Ubuntu 22.04 + Python 3.12.11）上
+#   实际装成并验证通过的版本。
+#
+# 安装：
+#   python3 -m venv .venv
+#   .venv/bin/pip install -r requirements.txt
+
+fastapi==0.168.0
+uvicorn[standard]==0.56.0
+openai==3.67.0

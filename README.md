@@ -154,6 +154,38 @@ web/
 
 验证结果：迁移 9 条，逐条比对时间戳与文案长度全部一致（总字数 6318 也与 CSV 相等）；`count` 9 条、按风格筛「治愈系」3 条、按关键词「雪绒」7 条；走网页真实生成一条后数据库变 10 条而 CSV 一动不动——**从这一刻起 CSV 已停止写入，新数据只进数据库。**
 
+### 六、部署到 Linux 服务器（`DEPLOY.md`）
+
+本地跑只有自己能打开，放服务器上才是「别人也能访问的服务」。完整过程写在 [`DEPLOY.md`](DEPLOY.md)，这里是结论。
+
+```bash
+git clone https://github.com/ziwoziliaoku/nuanzhua-ai-tools.git
+cd nuanzhua-ai-tools
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env && chmod 600 .env && nano .env    # 填 key
+./serverctl.sh start
+```
+
+本地和服务器，三处**必须**不一样：
+
+| 项目 | 本地 | 服务器 | 不改会怎样 |
+|---|---|---|---|
+| 监听地址 | `127.0.0.1` | `0.0.0.0` | 绑 127 只有本机能访问，外面连不上 |
+| Python | 系统装的 | `.venv/bin/python` | 装包污染系统环境，可能弄坏别的服务 |
+| 密码 | 系统环境变量 | `.env` + `set -a` | 写死在命令里，会留在 shell 历史 |
+
+启动用 `setsid --fork` 让进程脱离终端，**不然 SSH 窗口一关服务就死**。
+
+这一步暴露的第一个问题是：**仓库里根本没有 `requirements.txt`**。本机能跑是因为早就 `pip install` 过，换台干净机器谁也不知道该装什么。补上之后，同一个代码在两台机器上装出了不同版本（fastapi 0.165 vs 0.168、openai 1.x vs 3.67）——这就是必须写死版本号的理由。
+
+两个设计在服务器上得到了实战验证：
+
+- **缺 key 时服务照样起得来。** 首页、`/api/styles`、`/api/history` 全部正常，只有点「生成」才报 `没有读到 ARK_API_KEY`。如果当初把检查写在模块最外层，这里就是整个服务起不来，浏览器只看到「无法连接」。
+- **数据库文件不存在也不会报错。** `app.py` 启动时调 `core.init_db()`，第一次启动自动建出 `暖爪咖啡.db`（12 KB）和 `history` 表六列，`total` 是 0 而不是 `no such table`。
+
+用假 key 试生成，拿到火山的 `401 The API key format is incorrect`——这恰恰证明配置被读到了、请求真发出去了、错误被兜住了、服务还活着。整条链路只差一个真 key。
+
 ---
 
 ## 真实效果

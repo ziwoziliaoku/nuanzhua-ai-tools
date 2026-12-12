@@ -15,3 +15,12 @@
 # Python 缓存
 __pycache__/
 *.pyc
+# 虚拟环境：几百 MB，能随时用 requirements.txt 重建，不该进仓库
+.venv/
+venv/
+
+# 真实的密钥文件。只提交 .env.example 这个模板
+.env
+
+# 运行日志和 PID
+logs/
